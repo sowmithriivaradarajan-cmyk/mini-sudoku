@@ -1,0 +1,449 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Sudoku 6×6</title>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: system-ui, -apple-system, sans-serif;
+      background: #f0f2f5;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      min-height: 100vh;
+      padding: 16px;
+    }
+
+    .sdk-wrap {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 16px;
+      background: #fff;
+      border-radius: 16px;
+      padding: 24px 20px;
+      width: 100%;
+      max-width: 420px;
+      box-shadow: 0 2px 16px rgba(0,0,0,0.10);
+    }
+
+    .sdk-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      width: 100%;
+    }
+
+    .sdk-title {
+      font-size: 20px;
+      font-weight: 600;
+      color: #111;
+      letter-spacing: -0.01em;
+    }
+
+    .sdk-meta { display: flex; gap: 10px; align-items: center; }
+
+    .sdk-diff {
+      font-size: 12px;
+      padding: 4px 12px;
+      border-radius: 20px;
+      font-weight: 600;
+      cursor: pointer;
+      border: 1px solid;
+      transition: transform 0.1s;
+      user-select: none;
+    }
+    .sdk-diff:hover { transform: scale(1.06); }
+    .sdk-diff.easy   { background: #ecfdf5; color: #065f46; border-color: #6ee7b7; }
+    .sdk-diff.medium { background: #fffbeb; color: #92400e; border-color: #fbbf24; }
+    .sdk-diff.hard   { background: #fef2f2; color: #991b1b; border-color: #fca5a5; }
+
+    .sdk-timer {
+      font-size: 13px;
+      color: #6b7280;
+      font-variant-numeric: tabular-nums;
+      min-width: 44px;
+      text-align: right;
+    }
+
+    .sdk-board {
+      display: grid;
+      grid-template-columns: repeat(6, 1fr);
+      border-radius: 10px;
+      overflow: hidden;
+      border: 2.5px solid #374151;
+      width: 330px;
+    }
+
+    .sdk-cell {
+      width: 55px;
+      height: 55px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 22px;
+      font-weight: 500;
+      cursor: pointer;
+      background: #fff;
+      border: 0.5px solid #d1d5db;
+      color: #111;
+      transition: background 0.1s;
+      user-select: none;
+    }
+    .sdk-cell:hover:not(.given) { background: #eff6ff; }
+    .sdk-cell.given  { color: #111; cursor: default; font-weight: 600; }
+    .sdk-cell.selected   { background: #bfdbfe; color: #1e40af; }
+    .sdk-cell.same-num   { background: #dbeafe; }
+    .sdk-cell.same-rc    { background: #f3f4f6; }
+    .sdk-cell.error      { background: #fee2e2; color: #991b1b; }
+    .sdk-cell.hint-flash { background: #dcfce7; color: #166534; }
+
+    .sdk-cell.box-right  { border-right:  2.5px solid #374151; }
+    .sdk-cell.box-bottom { border-bottom: 2.5px solid #374151; }
+
+    .sdk-numpad {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+      justify-content: center;
+      width: 330px;
+    }
+
+    .sdk-num {
+      width: 48px;
+      height: 48px;
+      border-radius: 10px;
+      font-size: 20px;
+      font-weight: 500;
+      cursor: pointer;
+      border: 1px solid #d1d5db;
+      background: #fff;
+      color: #111;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      transition: background 0.1s, transform 0.1s;
+    }
+    .sdk-num:hover    { background: #f3f4f6; transform: scale(1.08); }
+    .sdk-num:active   { transform: scale(0.93); }
+    .sdk-num.active-num  { background: #2563eb; color: #fff; border-color: #2563eb; }
+    .sdk-num.exhausted   { opacity: 0.25; pointer-events: none; }
+
+    .sdk-actions { display: flex; gap: 8px; }
+
+    .sdk-btn {
+      padding: 9px 18px;
+      border-radius: 20px;
+      font-size: 13px;
+      font-weight: 500;
+      cursor: pointer;
+      border: 1px solid #d1d5db;
+      background: #fff;
+      color: #111;
+      transition: background 0.1s;
+    }
+    .sdk-btn:hover  { background: #f3f4f6; }
+    .sdk-btn.erase  { color: #991b1b; border-color: #fca5a5; }
+    .sdk-btn.primary { background: #2563eb; color: #fff; border-color: #2563eb; }
+    .sdk-btn.primary:hover { background: #1d4ed8; }
+
+    .sdk-progress { width: 330px; display: flex; flex-direction: column; gap: 6px; }
+    .sdk-prog-row { display: flex; justify-content: space-between; font-size: 12px; color: #6b7280; }
+    .sdk-prog-bar { height: 5px; border-radius: 3px; background: #e5e7eb; overflow: hidden; }
+    .sdk-prog-fill { height: 100%; border-radius: 3px; background: #2563eb; transition: width 0.4s; }
+
+    .sdk-win {
+      display: none;
+      flex-direction: column;
+      align-items: center;
+      gap: 8px;
+      background: #f0fdf4;
+      border: 1px solid #86efac;
+      border-radius: 12px;
+      padding: 20px 32px;
+      width: 330px;
+      text-align: center;
+    }
+    .sdk-win.show { display: flex; }
+    .sdk-win-icon { font-size: 32px; }
+    .sdk-win-title { font-size: 18px; font-weight: 600; color: #166534; }
+    .sdk-win-sub   { font-size: 13px; color: #6b7280; }
+
+    @media (max-width: 400px) {
+      .sdk-board { width: 294px; }
+      .sdk-cell  { width: 49px; height: 49px; font-size: 19px; }
+      .sdk-numpad { width: 294px; }
+      .sdk-num   { width: 44px; height: 44px; font-size: 18px; }
+      .sdk-progress { width: 294px; }
+      .sdk-win   { width: 294px; }
+    }
+  </style>
+</head>
+<body>
+<div class="sdk-wrap">
+
+  <div class="sdk-header">
+    <div class="sdk-title">Sudoku 6×6</div>
+    <div class="sdk-meta">
+      <span class="sdk-diff easy" id="diff-badge" onclick="cycleDiff()">Easy</span>
+      <span class="sdk-timer" id="timer">0:00</span>
+    </div>
+  </div>
+
+  <div class="sdk-board" id="board"></div>
+
+  <div class="sdk-numpad" id="numpad"></div>
+
+  <div class="sdk-actions">
+    <button class="sdk-btn erase" onclick="erase()">&#x2421; Erase</button>
+    <button class="sdk-btn"       onclick="hint()">&#x1F4A1; Hint</button>
+    <button class="sdk-btn primary" onclick="newGame()">New puzzle</button>
+  </div>
+
+  <div class="sdk-progress">
+    <div class="sdk-prog-row">
+      <span>Progress</span>
+      <span id="prog-pct">0%</span>
+    </div>
+    <div class="sdk-prog-bar">
+      <div class="sdk-prog-fill" id="prog-fill" style="width:0%"></div>
+    </div>
+  </div>
+
+  <div class="sdk-win" id="win-banner">
+    <div class="sdk-win-icon">&#x1F3C6;</div>
+    <div class="sdk-win-title">Puzzle solved!</div>
+    <div class="sdk-win-sub" id="win-sub"></div>
+    <button class="sdk-btn primary" onclick="newGame()" style="margin-top:6px">Play again</button>
+  </div>
+
+</div>
+
+<script>
+  const DIFF = { easy: 8, medium: 14, hard: 18 };
+  const DNAMES = ['easy', 'medium', 'hard'];
+
+  let solution, userGrid, given, selected = null;
+  let diffIdx = 0, timerSec = 0, timerInt = null, hints = 0;
+
+  function shuffle(a) {
+    for (let i = a.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [a[i], a[j]] = [a[j], a[i]];
+    }
+  }
+
+  function dc(a) { return a.map(r => [...r]); }
+
+  function generateSolution() {
+    const grid = Array.from({ length: 6 }, () => Array(6).fill(0));
+
+    function valid(r, c, n) {
+      for (let i = 0; i < 6; i++) {
+        if (grid[r][i] === n || grid[i][c] === n) return false;
+      }
+      const br = Math.floor(r / 2) * 2;
+      const bc = Math.floor(c / 3) * 3;
+      for (let dr = 0; dr < 2; dr++)
+        for (let dc2 = 0; dc2 < 3; dc2++)
+          if (grid[br + dr][bc + dc2] === n) return false;
+      return true;
+    }
+
+    function solve(pos) {
+      if (pos === 36) return true;
+      const r = Math.floor(pos / 6), c = pos % 6;
+      const nums = [1, 2, 3, 4, 5, 6];
+      shuffle(nums);
+      for (const n of nums) {
+        if (valid(r, c, n)) {
+          grid[r][c] = n;
+          if (solve(pos + 1)) return true;
+          grid[r][c] = 0;
+        }
+      }
+      return false;
+    }
+
+    solve(0);
+    return grid;
+  }
+
+  function makePuzzle(sol, remove) {
+    const p = dc(sol);
+    const cells = [];
+    for (let r = 0; r < 6; r++)
+      for (let c = 0; c < 6; c++)
+        cells.push([r, c]);
+    shuffle(cells);
+    for (let i = 0; i < remove; i++) p[cells[i][0]][cells[i][1]] = 0;
+    return p;
+  }
+
+  function newGame() {
+    solution = generateSolution();
+    const puzzle = makePuzzle(solution, DIFF[DNAMES[diffIdx]]);
+    userGrid = dc(puzzle);
+    given = puzzle.map(r => r.map(v => v !== 0));
+    selected = null;
+    hints = 0;
+    clearInterval(timerInt);
+    timerSec = 0;
+    updateTimer();
+    timerInt = setInterval(() => { timerSec++; updateTimer(); }, 1000);
+    document.getElementById('win-banner').classList.remove('show');
+    renderBoard();
+    renderNumpad();
+    updateProgress();
+  }
+
+  function updateTimer() {
+    const m = Math.floor(timerSec / 60), s = timerSec % 60;
+    document.getElementById('timer').textContent = m + ':' + (s < 10 ? '0' : '') + s;
+  }
+
+  function renderBoard() {
+    const board = document.getElementById('board');
+    board.innerHTML = '';
+    const selR = selected ? selected[0] : -1;
+    const selC = selected ? selected[1] : -1;
+    const selV = selected ? userGrid[selR][selC] : 0;
+
+    for (let r = 0; r < 6; r++) {
+      for (let c = 0; c < 6; c++) {
+        const cell = document.createElement('div');
+        cell.className = 'sdk-cell';
+        const v = userGrid[r][c];
+
+        if (given[r][c]) cell.classList.add('given');
+        if (c === 2) cell.classList.add('box-right');
+        if (r === 1 || r === 3) cell.classList.add('box-bottom');
+        if (v !== 0) cell.textContent = v;
+
+        if (r === selR && c === selC) {
+          cell.classList.add('selected');
+        } else if (selV !== 0 && v === selV) {
+          cell.classList.add('same-num');
+        } else if (r === selR || c === selC) {
+          cell.classList.add('same-rc');
+        }
+
+        if (v !== 0 && !given[r][c] && v !== solution[r][c]) {
+          cell.classList.add('error');
+        }
+
+        cell.onclick = () => { selected = [r, c]; renderBoard(); };
+        board.appendChild(cell);
+      }
+    }
+  }
+
+  function renderNumpad() {
+    const pad = document.getElementById('numpad');
+    pad.innerHTML = '';
+    for (let n = 1; n <= 6; n++) {
+      const btn = document.createElement('div');
+      btn.className = 'sdk-num';
+      btn.textContent = n;
+      if (selected && !given[selected[0]][selected[1]] && userGrid[selected[0]][selected[1]] === n)
+        btn.classList.add('active-num');
+      let cnt = 0;
+      for (let r = 0; r < 6; r++)
+        for (let c = 0; c < 6; c++)
+          if (userGrid[r][c] === n) cnt++;
+      if (cnt >= 6) btn.classList.add('exhausted');
+      btn.onclick = () => placeNum(n);
+      pad.appendChild(btn);
+    }
+  }
+
+  function placeNum(n) {
+    if (!selected) return;
+    const [r, c] = selected;
+    if (given[r][c]) return;
+    userGrid[r][c] = n;
+    renderBoard();
+    renderNumpad();
+    updateProgress();
+    if (isSolved()) {
+      clearInterval(timerInt);
+      setTimeout(() => {
+        document.getElementById('win-sub').textContent =
+          'Completed in ' + document.getElementById('timer').textContent +
+          (hints ? ' · ' + hints + ' hint' + (hints > 1 ? 's' : '') : '');
+        document.getElementById('win-banner').classList.add('show');
+      }, 300);
+    }
+  }
+
+  function erase() {
+    if (!selected) return;
+    const [r, c] = selected;
+    if (given[r][c]) return;
+    userGrid[r][c] = 0;
+    renderBoard();
+    renderNumpad();
+    updateProgress();
+  }
+
+  function hint() {
+    const empties = [];
+    for (let r = 0; r < 6; r++)
+      for (let c = 0; c < 6; c++)
+        if (!given[r][c] && userGrid[r][c] !== solution[r][c]) empties.push([r, c]);
+    if (!empties.length) return;
+    shuffle(empties);
+    const [r, c] = empties[0];
+    userGrid[r][c] = solution[r][c];
+    selected = [r, c];
+    hints++;
+    renderBoard();
+    renderNumpad();
+    updateProgress();
+    const cell = document.getElementById('board').children[r * 6 + c];
+    cell.classList.add('hint-flash');
+    setTimeout(() => { cell.classList.remove('hint-flash'); renderBoard(); }, 700);
+    if (isSolved()) {
+      clearInterval(timerInt);
+      setTimeout(() => {
+        document.getElementById('win-sub').textContent =
+          'Completed in ' + document.getElementById('timer').textContent +
+          ' · ' + hints + ' hint' + (hints > 1 ? 's' : '');
+        document.getElementById('win-banner').classList.add('show');
+      }, 400);
+    }
+  }
+
+  function isSolved() {
+    for (let r = 0; r < 6; r++)
+      for (let c = 0; c < 6; c++)
+        if (userGrid[r][c] !== solution[r][c]) return false;
+    return true;
+  }
+
+  function updateProgress() {
+    let total = 0, correct = 0;
+    for (let r = 0; r < 6; r++)
+      for (let c = 0; c < 6; c++)
+        if (!given[r][c]) { total++; if (userGrid[r][c] === solution[r][c]) correct++; }
+    const pct = total ? Math.round(correct / total * 100) : 0;
+    document.getElementById('prog-pct').textContent = pct + '%';
+    document.getElementById('prog-fill').style.width = pct + '%';
+  }
+
+  function cycleDiff() {
+    diffIdx = (diffIdx + 1) % 3;
+    const d = DNAMES[diffIdx];
+    const badge = document.getElementById('diff-badge');
+    badge.textContent = d.charAt(0).toUpperCase() + d.slice(1);
+    badge.className = 'sdk-diff ' + d;
+    newGame();
+  }
+
+  newGame();
+</script>
+</body>
+</html>
