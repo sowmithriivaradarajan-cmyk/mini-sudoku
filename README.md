@@ -14,7 +14,7 @@ Classic Sudoku logic on a compact 6×6 grid. Fill every row, column, and 2×3 bo
 
 Open `index.html` in any modern browser, or visit the hosted version:
 
-> **[Play Sudoku 6×6 →](https://superlative-cendol-e257c9.netlify.app/
+> **[Play Sudoku 6×6 →](https://sowmithriivaradarajan-cmyk.github.io/mini-sudoku/
 
 _(Replace with your GitLab Pages URL after deployment.)_
 
